@@ -1,62 +1,39 @@
 {
   "name": "packpdf",
-  "version": "1.1.0",
-  "description": "Local PDF toolkit — Compress, Merge & Convert to PDF",
-  "main": "main.js",
+  "version": "2.0.0",
+  "description": "Local PDF toolkit — Compress, Merge & Convert any file to PDF (Tauri 2 + Rust)",
+  "type": "module",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --dev",
+    "dev:web": "vite",
+    "build:web": "tsc --noEmit && vite build",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
     "setup": "node scripts/download-deps.js",
-    "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:e2e": "playwright test",
+    "test": "npm run test:rust && npm run test:e2e"
   },
   "keywords": [
     "pdf",
     "merge",
     "compress",
+    "convert",
     "ghostscript",
-    "electron"
+    "tauri",
+    "rust"
   ],
   "author": "",
   "license": "ISC",
-  "devDependencies": {
-    "electron": "^35.1.5",
-    "electron-builder": "^26.0.12"
-  },
-  "build": {
-    "appId": "com.packpdf.app",
-    "productName": "PackPDF",
-    "mac": {
-      "category": "public.app-category.utilities",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "build/icon.icns"
-    },
-    "extraResources": [
-      {
-        "from": "bin/${platform}-${arch}",
-        "to": "bin",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
-    "files": [
-      "main.js",
-      "preload.js",
-      "icon.png",
-      "src/**/*",
-      "!bin/**"
-    ],
-    "publish": null
-  },
   "dependencies": {
-    "mammoth": "^1.11.0"
+    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/plugin-dialog": "~2.8.4",
+    "@tauri-apps/plugin-opener": "~2.7.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tauri-apps/cli": "~2.12.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
   }
 }

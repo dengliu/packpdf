@@ -1,9 +1,12 @@
-const { execSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const https = require('https');
-const { createWriteStream } = require('fs');
+import { execSync } from 'node:child_process';
+import fs, { createWriteStream } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import https from 'node:https';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const PLATFORM = process.platform;
 const ARCH = process.arch;
@@ -13,7 +16,7 @@ if (PLATFORM !== 'darwin') {
   process.exit(1);
 }
 
-const BIN_DIR = path.join(__dirname, '..', 'bin', `${PLATFORM}-${ARCH}`);
+const BIN_DIR = path.join(__dirname, '..', 'src-tauri', 'resources', 'bin');
 const LIB_DIR = path.join(BIN_DIR, 'lib');
 
 // Ghostscript and all its runtime dependencies
@@ -31,8 +34,10 @@ const HOMEBREW_DEPS = [
   'libarchive',
   'leptonica',
   // Transitive dependencies
+  'brotli',
   'expat',
   'gettext',
+  'libunistring',
   'jpeg-turbo',
   'xz',
   'zstd',

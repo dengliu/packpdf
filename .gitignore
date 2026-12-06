@@ -1,5 +1,15 @@
+.openidea/
 node_modules/
-bin/
+/bin/
 dist/
 build/icon.icns
 *.dmg
+src-tauri/target/
+src-tauri/gen/
+src-tauri/resources/bin/*
+!src-tauri/resources/bin/.gitkeep
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+

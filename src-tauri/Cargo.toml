@@ -1,0 +1,40 @@
+[package]
+name = "packpdf"
+version = "2.0.0"
+description = "Local PDF toolkit — Compress, Merge & Convert any file to PDF"
+authors = ["PackPDF"]
+edition = "2024"
+
+[lib]
+name = "packpdf_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "~2.12", features = [] }
+tauri-plugin-dialog = "~2.8"
+tauri-plugin-opener = "~2.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tempfile = "3"
+lopdf = "0.48"
+pdf-writer = "0.15"
+flate2 = "1"
+image = "0.25"
+svg2pdf = "0.13"
+infer = "0.22"
+pulldown-cmark = "0.13"
+csv = "1"
+calamine = "0.39"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = "0.42"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
