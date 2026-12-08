@@ -10,6 +10,7 @@ PackPDF uses a **hybrid PDF engine**:
 
 - **Compress PDF** — Three compression presets (`Maximum` 72 DPI, `Balanced` 150 DPI, `Minimum` 300 DPI) accepting one or more files of any supported format.
 - **Merge PDF** — Losslessly merge multiple PDFs and mixed input formats with drag-to-reorder and real native OS drag-and-drop.
+- **Clipboard Paste (`⌘V` / `Ctrl+V`)** — Paste screenshots, copied photos, or files copied from Finder directly into either Compress or Merge tabs.
 - **Universal Input Format Support** — Magic-byte + content sniffing converts PDF, raster images, vector SVG, Apple/camera images, Office documents, HTML/RTF, PostScript, Markdown, CSV/TSV, source code, and arbitrary UTF-8 text files.
 - **Configurable Appearance** — Settings modal with **System (default)**, **Light**, and **Dark** themes, live OS appearance tracking, native window chrome sync, and persistent `settings.json` storage.
 

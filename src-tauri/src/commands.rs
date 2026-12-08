@@ -1,3 +1,4 @@
+use crate::clipboard::{read_system_clipboard, ClipboardStore};
 use crate::converter::detect::{detect_format, InputFormat};
 use crate::pdf::engine::{compress_files, merge_files, CompressResult, EngineConfig, MergeResult};
 use crate::pdf::ghostscript::{get_engine_info as detect_engine_info, EngineInfo};
@@ -6,7 +7,7 @@ use crate::settings::{load_settings, save_settings, settings_file_path, AppSetti
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter, Manager, Theme};
+use tauri::{AppHandle, Emitter, Manager, State, Theme};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -167,4 +168,18 @@ pub fn get_default_save_dir(app: AppHandle) -> Option<String> {
         .download_dir()
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn paste_from_clipboard(store: State<'_, ClipboardStore>) -> Result<Vec<FileEntry>, String> {
+    let content = read_system_clipboard()?;
+    let paths = store.materialize(content)?;
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let path_strings: Vec<String> = paths
+        .into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    inspect_files(path_strings)
 }

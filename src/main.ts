@@ -64,8 +64,10 @@ const els = {
   resultTitle: requireEl<HTMLParagraphElement>('resultTitle'),
   resultDetails: requireEl<HTMLParagraphElement>('resultDetails'),
   resultOpenBtn: requireEl<HTMLButtonElement>('resultOpenBtn'),
-  // Header & Settings
+  // Header, Toast & Settings
   engineInfo: requireEl<HTMLDivElement>('engineInfo'),
+  toastBanner: requireEl<HTMLDivElement>('toastBanner'),
+  pasteShortcutLabels: document.querySelectorAll<HTMLElement>('.paste-shortcut-label'),
   settingsBtn: requireEl<HTMLButtonElement>('settingsBtn'),
   settingsModal: requireEl<HTMLDivElement>('settingsModal'),
   settingsCloseBtn: requireEl<HTMLButtonElement>('settingsCloseBtn'),
@@ -120,6 +122,21 @@ function showResult(title: string, details: string, outputPath: string | null, i
 function hideResult(): void {
   els.resultPanel.style.display = 'none';
   state.lastResultPath = null;
+}
+
+let toastTimer: number | null = null;
+
+function showToast(message: string, variant: 'info' | 'success' | 'error' = 'info'): void {
+  if (toastTimer !== null) {
+    window.clearTimeout(toastTimer);
+  }
+  els.toastBanner.textContent = message;
+  els.toastBanner.className = `toast-banner${variant === 'info' ? '' : ` ${variant}`}`;
+  els.toastBanner.style.display = 'block';
+  toastTimer = window.setTimeout(() => {
+    els.toastBanner.style.display = 'none';
+    toastTimer = null;
+  }, 2800);
 }
 
 // Tab switching
@@ -412,8 +429,75 @@ els.settingsModal.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && els.settingsModal.style.display !== 'none') {
     closeSettingsModal();
+    return;
+  }
+
+  if (
+    (e.metaKey || e.ctrlKey) &&
+    !e.altKey &&
+    e.key.toLowerCase() === 'v' &&
+    !isEditableTarget(e.target)
+  ) {
+    e.preventDefault();
+    void handleClipboardPaste('keydown');
   }
 });
+
+document.addEventListener('paste', (e) => {
+  if (isEditableTarget(e.target)) return;
+  e.preventDefault();
+  void handleClipboardPaste('dom-paste');
+});
+
+type PasteSource = 'menu' | 'keydown' | 'dom-paste';
+let pasteInFlight = false;
+let lastPasteSource: PasteSource | null = null;
+let lastPasteAt = 0;
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+}
+
+async function handleClipboardPaste(source: PasteSource): Promise<void> {
+  if (state.processing || els.settingsModal.style.display !== 'none') {
+    return;
+  }
+
+  const now = Date.now();
+  // Deduplicate cross-source triggers (e.g., native menu + keydown firing for a single Cmd+V)
+  if (lastPasteSource && lastPasteSource !== source && now - lastPasteAt < 120) {
+    return;
+  }
+  if (pasteInFlight) {
+    return;
+  }
+
+  lastPasteSource = source;
+  lastPasteAt = now;
+  pasteInFlight = true;
+
+  try {
+    const entries = await api.pasteFromClipboard();
+    if (entries.length === 0) {
+      showToast('No image or file found in clipboard', 'info');
+      return;
+    }
+
+    appendFiles(state.activeTab, entries);
+    if (entries.length === 1) {
+      showToast(`Pasted ${entries[0].name}`, 'success');
+    } else {
+      showToast(`Pasted ${entries.length} files from clipboard`, 'success');
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    showToast(`Paste failed: ${message}`, 'error');
+  } finally {
+    pasteInFlight = false;
+  }
+}
 
 els.themeOptions.forEach((btn) => {
   btn.addEventListener('click', async () => {
@@ -465,6 +549,12 @@ function renderEngineInfo(info: EngineInfo): void {
 
 // Bootstrap application
 async function init(): Promise<void> {
+  const isMac = /mac/i.test(navigator.platform || navigator.userAgent);
+  const shortcutLabel = isMac ? '⌘V' : 'Ctrl+V';
+  els.pasteShortcutLabels.forEach((el) => {
+    el.textContent = shortcutLabel;
+  });
+
   try {
     const settings = await api.getSettings();
     themeManager.setPreference(settings.theme ?? 'system');
@@ -480,6 +570,10 @@ async function init(): Promise<void> {
   }
 
   await api.onOperationProgress(handleProgress);
+
+  await api.onClipboardPaste(() => {
+    void handleClipboardPaste('menu');
+  });
 
   await api.onFileDrop(async (event) => {
     if (event.type === 'enter' || event.type === 'over') {

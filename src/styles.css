@@ -814,3 +814,48 @@ body {
   line-height: 1.5;
   color: var(--text-secondary);
 }
+
+/* Keyboard Shortcut Badge */
+kbd.paste-shortcut-label {
+  display: inline-block;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+  vertical-align: baseline;
+}
+
+/* Toast Notification */
+.toast-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 90;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--bg-modal);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-modal);
+  pointer-events: none;
+  max-width: min(460px, calc(100vw - 40px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-banner.success {
+  border-color: var(--success-border);
+}
+
+.toast-banner.error {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}

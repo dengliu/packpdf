@@ -14,6 +14,8 @@ export interface MockConfig {
   initialSettings?: AppSettings;
   engineInfo?: EngineInfo;
   selectFilesQueue?: FileEntry[][];
+  pasteQueue?: FileEntry[][];
+  pasteError?: string;
   savePath?: string | null;
   mergeResult?: MergeResult;
   mergeError?: string;
@@ -28,6 +30,7 @@ export interface RecordedCalls {
   mergePdfs: Array<{ files: string[]; outputPath: string }>;
   compressPdf: Array<{ files: string[]; outputPath: string; quality: CompressionQuality }>;
   revealInFinder: string[];
+  pasteCount: number;
 }
 
 export async function installMockBridge(page: Page, config: MockConfig = {}): Promise<void> {
@@ -42,14 +45,20 @@ export async function installMockBridge(page: Page, config: MockConfig = {}): Pr
       mergePdfs: [],
       compressPdf: [],
       revealInFinder: [],
+      pasteCount: 0,
     };
     const progressListeners: Array<(ev: ProgressEvent) => void> = [];
     const dropListeners: Array<(ev: DragDropPayload) => void> = [];
+    const pasteListeners: Array<() => void> = [];
     const selectQueue = [...(cfg.selectFilesQueue ?? [])];
+    const pasteQueue = [...(cfg.pasteQueue ?? [])];
 
     (window as unknown as Record<string, unknown>).__PACKPDF_TEST_CALLS__ = calls;
     (window as unknown as Record<string, unknown>).__PACKPDF_EMIT_DROP__ = (ev: DragDropPayload) => {
       for (const cb of dropListeners) cb(ev);
+    };
+    (window as unknown as Record<string, unknown>).__PACKPDF_EMIT_MENU_PASTE__ = () => {
+      for (const cb of pasteListeners) cb();
     };
 
     const emitProgressSteps = async () => {
@@ -82,6 +91,13 @@ export async function installMockBridge(page: Page, config: MockConfig = {}): Pr
             supported: true,
           };
         });
+      },
+      async pasteFromClipboard() {
+        calls.pasteCount += 1;
+        if (cfg.pasteError) {
+          throw new Error(cfg.pasteError);
+        }
+        return pasteQueue.shift() ?? [];
       },
       async chooseSavePath(_title: string, defaultFileName: string) {
         if ('savePath' in cfg) {
@@ -155,6 +171,10 @@ export async function installMockBridge(page: Page, config: MockConfig = {}): Pr
         dropListeners.push(cb);
         return () => {};
       },
+      async onClipboardPaste(cb: () => void) {
+        pasteListeners.push(cb);
+        return () => {};
+      },
     };
   }, config);
 }
@@ -170,4 +190,11 @@ export async function emitNativeFileDrop(page: Page, payload: DragDropPayload): 
     const fn = (window as unknown as Record<string, (e: DragDropPayload) => void>).__PACKPDF_EMIT_DROP__;
     fn(ev);
   }, payload);
+}
+
+export async function emitNativeMenuPaste(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const fn = (window as unknown as Record<string, () => void>).__PACKPDF_EMIT_MENU_PASTE__;
+    fn();
+  });
 }

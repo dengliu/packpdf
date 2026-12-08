@@ -56,6 +56,7 @@ export type DragDropPayload =
 export interface PackPdfBridge {
   selectFiles(): Promise<FileEntry[]>;
   inspectFiles(paths: string[]): Promise<FileEntry[]>;
+  pasteFromClipboard(): Promise<FileEntry[]>;
   chooseSavePath(title: string, defaultFileName: string): Promise<string | null>;
   mergePdfs(files: string[], outputPath: string): Promise<MergeResult>;
   compressPdf(files: string[], outputPath: string, quality: CompressionQuality): Promise<CompressResult>;
@@ -65,6 +66,7 @@ export interface PackPdfBridge {
   revealInFinder(path: string): Promise<void>;
   onOperationProgress(callback: (event: ProgressEvent) => void): Promise<() => void>;
   onFileDrop(callback: (event: DragDropPayload) => void): Promise<() => void>;
+  onClipboardPaste(callback: () => void): Promise<() => void>;
 }
 
 declare global {
@@ -97,6 +99,9 @@ function createBrowserFallbackBridge(): PackPdfBridge {
           supported: true,
         };
       });
+    },
+    async pasteFromClipboard() {
+      return [];
     },
     async chooseSavePath(_title, defaultFileName) {
       return `/tmp/${defaultFileName}`;
@@ -145,6 +150,9 @@ function createBrowserFallbackBridge(): PackPdfBridge {
     async onFileDrop() {
       return () => {};
     },
+    async onClipboardPaste() {
+      return () => {};
+    },
   };
 }
 
@@ -184,6 +192,11 @@ function createTauriBridge(): PackPdfBridge {
     async inspectFiles(paths: string[]) {
       const { invoke } = await import('@tauri-apps/api/core');
       return invoke<FileEntry[]>('inspect_files', { paths });
+    },
+
+    async pasteFromClipboard() {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return invoke<FileEntry[]>('paste_from_clipboard');
     },
 
     async chooseSavePath(title: string, defaultFileName: string) {
@@ -250,6 +263,14 @@ function createTauriBridge(): PackPdfBridge {
         } else if (payload.type === 'drop') {
           callback({ type: 'drop', paths: payload.paths });
         }
+      });
+      return unlisten;
+    },
+
+    async onClipboardPaste(callback) {
+      const { listen } = await import('@tauri-apps/api/event');
+      const unlisten = await listen('clipboard-paste', () => {
+        callback();
       });
       return unlisten;
     },
