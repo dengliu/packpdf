@@ -27,6 +27,7 @@ export interface MockConfig {
 
 export interface RecordedCalls {
   setSettings: AppSettings[];
+  chooseSavePath: Array<{ title: string; defaultFileName: string; defaultDir?: string }>;
   mergePdfs: Array<{ files: string[]; outputPath: string }>;
   compressPdf: Array<{ files: string[]; outputPath: string; quality: CompressionQuality }>;
   revealInFinder: string[];
@@ -42,6 +43,7 @@ export async function installMockBridge(page: Page, config: MockConfig = {}): Pr
 
     const calls: RecordedCalls = {
       setSettings: [],
+      chooseSavePath: [],
       mergePdfs: [],
       compressPdf: [],
       revealInFinder: [],
@@ -99,11 +101,12 @@ export async function installMockBridge(page: Page, config: MockConfig = {}): Pr
         }
         return pasteQueue.shift() ?? [];
       },
-      async chooseSavePath(_title: string, defaultFileName: string) {
+      async chooseSavePath(title: string, defaultFileName: string, defaultDir?: string) {
+        calls.chooseSavePath.push({ title, defaultFileName, defaultDir });
         if ('savePath' in cfg) {
           return cfg.savePath ?? null;
         }
-        return `/Users/test/Downloads/${defaultFileName}`;
+        return defaultDir ? `${defaultDir}/${defaultFileName}` : `/Users/test/Downloads/${defaultFileName}`;
       },
       async mergePdfs(files: string[], outputPath: string) {
         calls.mergePdfs.push({ files, outputPath });

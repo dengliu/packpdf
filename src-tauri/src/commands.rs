@@ -20,6 +20,8 @@ pub struct FileEntry {
     pub category: String,
     pub label: String,
     pub supported: bool,
+    #[serde(default)]
+    pub from_clipboard: bool,
 }
 
 pub fn apply_window_theme(app: &AppHandle, theme: ThemeMode) {
@@ -79,6 +81,7 @@ pub fn inspect_files(paths: Vec<String>) -> Result<Vec<FileEntry>, String> {
             category,
             label,
             supported,
+            from_clipboard: false,
         });
     }
 
@@ -167,13 +170,11 @@ pub fn get_default_save_dir(app: AppHandle) -> Option<String> {
     app.path()
         .download_dir()
         .ok()
+        .or_else(|| app.path().home_dir().ok().map(|h| h.join("Downloads")))
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-#[tauri::command]
-pub fn paste_from_clipboard(store: State<'_, ClipboardStore>) -> Result<Vec<FileEntry>, String> {
-    let content = read_system_clipboard()?;
-    let paths = store.materialize(content)?;
+pub fn inspect_clipboard_paths(paths: Vec<PathBuf>) -> Result<Vec<FileEntry>, String> {
     if paths.is_empty() {
         return Ok(Vec::new());
     }
@@ -181,5 +182,16 @@ pub fn paste_from_clipboard(store: State<'_, ClipboardStore>) -> Result<Vec<File
         .into_iter()
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
-    inspect_files(path_strings)
+    let mut entries = inspect_files(path_strings)?;
+    for entry in &mut entries {
+        entry.from_clipboard = true;
+    }
+    Ok(entries)
+}
+
+#[tauri::command]
+pub fn paste_from_clipboard(store: State<'_, ClipboardStore>) -> Result<Vec<FileEntry>, String> {
+    let content = read_system_clipboard()?;
+    let paths = store.materialize(content)?;
+    inspect_clipboard_paths(paths)
 }

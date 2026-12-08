@@ -11,6 +11,7 @@ const pastedPhoto1: FileEntry = {
   category: 'image',
   label: 'PNG',
   supported: true,
+  fromClipboard: true,
 };
 
 const pastedPhoto2: FileEntry = {
@@ -69,6 +70,11 @@ test.describe('Clipboard Paste (Cmd+V / Ctrl+V / Edit -> Paste)', () => {
 
     const calls = await getRecordedCalls(page);
     expect(calls.pasteCount).toBe(1);
+    expect(calls.chooseSavePath[0]).toEqual({
+      title: 'Save Compressed PDF',
+      defaultFileName: 'clipboard-image-1_compressed.pdf',
+      defaultDir: undefined,
+    });
     expect(calls.compressPdf[0].files).toEqual([pastedPhoto1.path]);
   });
 
@@ -155,5 +161,43 @@ test.describe('Clipboard Paste (Cmd+V / Ctrl+V / Edit -> Paste)', () => {
     const calls = await getRecordedCalls(page);
     expect(calls.pasteCount).toBe(0);
     await expect(page.getByTestId('compress-drop-zone')).toBeVisible();
+  });
+
+  test('defaults compressed output to ~/Downloads for Finder-copied clipboard files and mixed lists with clipboard primary', async ({ page }) => {
+    const regularFile: FileEntry = {
+      path: '/Users/alice/Work/appendix.pdf',
+      name: 'appendix.pdf',
+      size: 64_000,
+      ext: '.pdf',
+      format: 'pdf',
+      category: 'pdf',
+      label: 'PDF',
+      supported: true,
+    };
+
+    await installMockBridge(page, {
+      pasteQueue: [[finderCopiedPdf]],
+      selectFilesQueue: [[regularFile]],
+    });
+    await page.goto('/');
+
+    // Paste a Finder-copied file via Cmd+V, then add a regular file from /Users/alice/Work
+    await page.keyboard.press('Meta+v');
+    await expect(page.getByTestId('compress-file-count')).toHaveText('(1 file)');
+
+    await page.getByTestId('compress-add-more-btn').click();
+    await expect(page.getByTestId('compress-file-count')).toHaveText('(2 files)');
+
+    // Compress -> primary file is from clipboard, so defaultDir is undefined (resolves to ~/Downloads)
+    await page.getByTestId('compress-btn').click();
+    await expect(page.getByTestId('result-title')).toHaveText('Compression Complete!');
+
+    const calls = await getRecordedCalls(page);
+    expect(calls.chooseSavePath[0]).toEqual({
+      title: 'Save Compressed PDF',
+      defaultFileName: 'receipt_compressed.pdf',
+      defaultDir: undefined,
+    });
+    expect(calls.compressPdf[0].outputPath).toBe('/Users/test/Downloads/receipt_compressed.pdf');
   });
 });

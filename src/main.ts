@@ -364,11 +364,46 @@ els.mergeBtn.addEventListener('click', async () => {
   }
 });
 
+function getParentDir(filePath: string): string | undefined {
+  const lastSlash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
+  if (lastSlash < 0) return undefined;
+  if (lastSlash === 0) return filePath[0];
+  // Preserve Windows drive root like "C:\"
+  if (lastSlash === 2 && filePath[1] === ':') {
+    return filePath.slice(0, 3);
+  }
+  return filePath.slice(0, lastSlash);
+}
+
+function getFileStem(fileName: string): string {
+  const dotIdx = fileName.lastIndexOf('.');
+  return dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
+}
+
+function getCompressSaveDefaults(files: FileEntry[]): {
+  defaultFileName: string;
+  defaultDir?: string;
+} {
+  const primary = files[0];
+  if (!primary) {
+    return { defaultFileName: 'compressed.pdf' };
+  }
+
+  const stem = getFileStem(primary.name).trim();
+  const defaultFileName = stem ? `${stem}_compressed.pdf` : 'compressed.pdf';
+
+  // Clipboard-pasted files always default to ~/Downloads (resolved by chooseSavePath)
+  const defaultDir = primary.fromClipboard ? undefined : getParentDir(primary.path);
+
+  return { defaultFileName, defaultDir };
+}
+
 // Compress action
 els.compressBtn.addEventListener('click', async () => {
   if (state.processing || state.compress.files.length === 0) return;
 
-  const outputPath = await api.chooseSavePath('Save Compressed PDF', 'compressed.pdf');
+  const { defaultFileName, defaultDir } = getCompressSaveDefaults(state.compress.files);
+  const outputPath = await api.chooseSavePath('Save Compressed PDF', defaultFileName, defaultDir);
   if (!outputPath) return;
 
   state.processing = true;
@@ -479,12 +514,13 @@ async function handleClipboardPaste(source: PasteSource): Promise<void> {
   pasteInFlight = true;
 
   try {
-    const entries = await api.pasteFromClipboard();
-    if (entries.length === 0) {
+    const rawEntries = await api.pasteFromClipboard();
+    if (rawEntries.length === 0) {
       showToast('No image or file found in clipboard', 'info');
       return;
     }
 
+    const entries = rawEntries.map((entry) => ({ ...entry, fromClipboard: true }));
     appendFiles(state.activeTab, entries);
     if (entries.length === 1) {
       showToast(`Pasted ${entries[0].name}`, 'success');

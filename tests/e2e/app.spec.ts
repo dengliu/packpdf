@@ -220,4 +220,83 @@ test.describe('Core PackPDF Workflows (Compress, Merge, Reorder, Progress, Error
     await page.getByTestId('tab-merge').click();
     await expect(page.getByTestId('result-panel')).toBeHidden();
   });
+
+  test('defaults compress save dialog to source directory and <filename>_compressed.pdf', async ({ page }) => {
+    const pdfInDocs: FileEntry = {
+      path: '/Users/alice/Documents/quarterly report.pdf',
+      name: 'quarterly report.pdf',
+      size: 900_000,
+      ext: '.pdf',
+      format: 'pdf',
+      category: 'pdf',
+      label: 'PDF',
+      supported: true,
+    };
+    const multiDotDocx: FileEntry = {
+      path: '/Users/alice/Work/v2.1.summary.docx',
+      name: 'v2.1.summary.docx',
+      size: 120_000,
+      ext: '.docx',
+      format: 'docx',
+      category: 'document',
+      label: 'DOCX',
+      supported: true,
+    };
+    const extensionlessFile: FileEntry = {
+      path: '/Users/alice/Project/Makefile',
+      name: 'Makefile',
+      size: 4_096,
+      ext: '',
+      format: 'plain-text',
+      category: 'text',
+      label: 'TXT',
+      supported: true,
+    };
+
+    await installMockBridge(page, {
+      selectFilesQueue: [[pdfInDocs], [multiDotDocx], [extensionlessFile]],
+    });
+    await page.goto('/');
+
+    // 1. Standard PDF -> same folder, "<stem>_compressed.pdf"
+    await page.getByTestId('compress-select-btn').click();
+    await page.getByTestId('compress-btn').click();
+    await expect(page.getByTestId('result-title')).toHaveText('Compression Complete!');
+
+    // 2. Multi-dot non-PDF file -> preserves earlier dots in stem
+    await page.getByTestId('compress-clear-btn').click();
+    await page.getByTestId('compress-select-btn').click();
+    await page.getByTestId('compress-btn').click();
+    await expect(page.getByTestId('result-title')).toHaveText('Compression Complete!');
+
+    // 3. Extensionless file -> "<name>_compressed.pdf"
+    await page.getByTestId('compress-clear-btn').click();
+    await page.getByTestId('compress-select-btn').click();
+    await page.getByTestId('compress-btn').click();
+    await expect(page.getByTestId('result-title')).toHaveText('Compression Complete!');
+
+    const calls = await getRecordedCalls(page);
+    expect(calls.chooseSavePath).toEqual([
+      {
+        title: 'Save Compressed PDF',
+        defaultFileName: 'quarterly report_compressed.pdf',
+        defaultDir: '/Users/alice/Documents',
+      },
+      {
+        title: 'Save Compressed PDF',
+        defaultFileName: 'v2.1.summary_compressed.pdf',
+        defaultDir: '/Users/alice/Work',
+      },
+      {
+        title: 'Save Compressed PDF',
+        defaultFileName: 'Makefile_compressed.pdf',
+        defaultDir: '/Users/alice/Project',
+      },
+    ]);
+    expect(calls.compressPdf.map((c) => c.outputPath)).toEqual([
+      '/Users/alice/Documents/quarterly report_compressed.pdf',
+      '/Users/alice/Work/v2.1.summary_compressed.pdf',
+      '/Users/alice/Project/Makefile_compressed.pdf',
+    ]);
+  });
 });

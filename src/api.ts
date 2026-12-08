@@ -14,6 +14,7 @@ export interface FileEntry {
   category: 'pdf' | 'image' | 'document' | 'spreadsheet' | 'presentation' | 'text' | 'unknown';
   label: string;
   supported: boolean;
+  fromClipboard?: boolean;
 }
 
 export interface EngineInfo {
@@ -57,7 +58,7 @@ export interface PackPdfBridge {
   selectFiles(): Promise<FileEntry[]>;
   inspectFiles(paths: string[]): Promise<FileEntry[]>;
   pasteFromClipboard(): Promise<FileEntry[]>;
-  chooseSavePath(title: string, defaultFileName: string): Promise<string | null>;
+  chooseSavePath(title: string, defaultFileName: string, defaultDir?: string): Promise<string | null>;
   mergePdfs(files: string[], outputPath: string): Promise<MergeResult>;
   compressPdf(files: string[], outputPath: string, quality: CompressionQuality): Promise<CompressResult>;
   getSettings(): Promise<AppSettings>;
@@ -77,6 +78,15 @@ declare global {
 }
 
 const LOCAL_SETTINGS_KEY = 'packpdf.settings.v2';
+
+function joinPath(dir: string, fileName: string): string {
+  if (!dir) return fileName;
+  if (dir.endsWith('/') || dir.endsWith('\\')) {
+    return `${dir}${fileName}`;
+  }
+  const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/';
+  return `${dir}${sep}${fileName}`;
+}
 
 function createBrowserFallbackBridge(): PackPdfBridge {
   return {
@@ -103,8 +113,8 @@ function createBrowserFallbackBridge(): PackPdfBridge {
     async pasteFromClipboard() {
       return [];
     },
-    async chooseSavePath(_title, defaultFileName) {
-      return `/tmp/${defaultFileName}`;
+    async chooseSavePath(_title, defaultFileName, defaultDir) {
+      return joinPath(defaultDir ?? '/tmp', defaultFileName);
     },
     async mergePdfs() {
       throw new Error('Desktop backend not connected in browser preview mode');
@@ -199,12 +209,12 @@ function createTauriBridge(): PackPdfBridge {
       return invoke<FileEntry[]>('paste_from_clipboard');
     },
 
-    async chooseSavePath(title: string, defaultFileName: string) {
+    async chooseSavePath(title: string, defaultFileName: string, defaultDir?: string) {
       const { save } = await import('@tauri-apps/plugin-dialog');
       const { invoke } = await import('@tauri-apps/api/core');
 
-      const defaultDir = await invoke<string | null>('get_default_save_dir');
-      const defaultPath = defaultDir ? `${defaultDir}/${defaultFileName}` : defaultFileName;
+      const dir = defaultDir ?? (await invoke<string | null>('get_default_save_dir'));
+      const defaultPath = dir ? joinPath(dir, defaultFileName) : defaultFileName;
 
       const selected = await save({
         title,

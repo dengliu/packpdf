@@ -1,7 +1,7 @@
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 use lopdf::Document;
 use packpdf_lib::clipboard::{ClipboardContent, ClipboardStore};
-use packpdf_lib::commands::inspect_files;
+use packpdf_lib::commands::{inspect_clipboard_paths, inspect_files};
 use packpdf_lib::converter::detect::InputFormat;
 use packpdf_lib::pdf::engine::{compress_files, merge_files, EngineConfig};
 use packpdf_lib::pdf::CompressionQuality;
@@ -72,12 +72,9 @@ fn clipboard_store_materializes_png_jpeg_tiff_rgba_and_cleans_up_on_drop() {
         assert_eq!(p4.len(), 1);
         assert_eq!(p4[0].file_name().unwrap(), "clipboard-image-4.png");
 
-        // Verify inspect_files classifies every pasted image cleanly
-        let all_paths: Vec<String> = [&p1[0], &p2[0], &p3[0], &p4[0]]
-            .iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect();
-        let inspected = inspect_files(all_paths).unwrap();
+        // Verify inspect_clipboard_paths classifies every pasted image cleanly and marks from_clipboard = true
+        let all_paths = vec![p1[0].clone(), p2[0].clone(), p3[0].clone(), p4[0].clone()];
+        let inspected = inspect_clipboard_paths(all_paths).unwrap();
         assert_eq!(inspected.len(), 4);
         assert_eq!(inspected[0].format, InputFormat::Png);
         assert_eq!(inspected[0].label, "PNG");
@@ -85,7 +82,7 @@ fn clipboard_store_materializes_png_jpeg_tiff_rgba_and_cleans_up_on_drop() {
         assert_eq!(inspected[1].label, "JPG");
         assert_eq!(inspected[2].format, InputFormat::Png);
         assert_eq!(inspected[3].format, InputFormat::Png);
-        assert!(inspected.iter().all(|e| e.supported && e.category == "image"));
+        assert!(inspected.iter().all(|e| e.supported && e.category == "image" && e.from_clipboard));
 
         // Verify all 4 pasted images merge and compress into valid 4-page PDFs end-to-end
         let out_dir = TempDir::new().unwrap();
@@ -141,4 +138,14 @@ fn clipboard_store_passes_through_existing_finder_files_and_handles_empty() {
         .unwrap();
     assert_eq!(files, vec![photo]);
     assert!(store.temp_dir_path().is_none());
+
+    // Finder-copied files pasted via clipboard are marked from_clipboard = true (defaulting to ~/Downloads)
+    let inspected_clipboard = inspect_clipboard_paths(files.clone()).unwrap();
+    assert_eq!(inspected_clipboard.len(), 1);
+    assert!(inspected_clipboard[0].from_clipboard);
+
+    // Regular file selection / drag-drop uses inspect_files, which sets from_clipboard = false
+    let inspected_regular = inspect_files(vec![files[0].to_string_lossy().into_owned()]).unwrap();
+    assert_eq!(inspected_regular.len(), 1);
+    assert!(!inspected_regular[0].from_clipboard);
 }
